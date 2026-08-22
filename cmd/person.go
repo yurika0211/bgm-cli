@@ -13,7 +13,7 @@ import (
 
 func newPersonCmd() *cobra.Command {
 	var subjects, characters bool
-	var image string
+	var image, imageURL string
 	cmd := &cobra.Command{
 		Use:   "person <人物ID>",
 		Short: "查看人物详情",
@@ -29,21 +29,28 @@ func newPersonCmd() *cobra.Command {
 			client := bgm.NewClient()
 
 			if image != "" {
-				p, err := client.Person(ctx, id)
+				u, err := client.PersonImageURL(ctx, id, "large")
 				if err != nil {
 					return err
 				}
-				u := p.Images.Large
 				if u == "" {
-					u = p.Images.Common
-				}
-				if u == "" {
-					return fmt.Errorf("该人物没有图片")
+					return fmt.Errorf("该头像没有图片")
 				}
 				if err := client.DownloadImage(ctx, u, image); err != nil {
 					return err
 				}
 				fmt.Printf("已保存头像: %s\n", image)
+				return nil
+			}
+			if imageURL != "" {
+				u, err := client.PersonImageURL(ctx, id, imageURL)
+				if err != nil {
+					return err
+				}
+				if flagJSON {
+					return writeJSON(map[string]string{"url": u})
+				}
+				fmt.Printf("头像: %s\n", u)
 				return nil
 			}
 			if subjects {
@@ -106,5 +113,6 @@ func newPersonCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&subjects, "subjects", false, "列出相关条目")
 	cmd.Flags().BoolVar(&characters, "characters", false, "列出相关角色")
 	cmd.Flags().StringVar(&image, "image", "", "下载头像到指定文件")
+	cmd.Flags().StringVar(&imageURL, "image-url", "large", "打印头像 URL（类型: small/grid/large/medium/common）")
 	return cmd
 }

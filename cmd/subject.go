@@ -12,7 +12,7 @@ import (
 
 func newSubjectCmd() *cobra.Command {
 	var persons, characters, relations bool
-	var image string
+	var image, imageURL string
 	cmd := &cobra.Command{
 		Use:   "subject <条目ID>",
 		Short: "查看条目详情",
@@ -28,21 +28,28 @@ func newSubjectCmd() *cobra.Command {
 			client := bgm.NewClient()
 
 			if image != "" {
-				s, err := client.Subject(ctx, id)
+				u, err := client.SubjectImageURL(ctx, id, "large")
 				if err != nil {
 					return err
 				}
-				u := s.Images.Large
 				if u == "" {
-					u = s.Images.Common
-				}
-				if u == "" {
-					return fmt.Errorf("该条目没有图片")
+					return fmt.Errorf("该封面没有图片")
 				}
 				if err := client.DownloadImage(ctx, u, image); err != nil {
 					return err
 				}
 				fmt.Printf("已保存封面: %s\n", image)
+				return nil
+			}
+			if imageURL != "" {
+				u, err := client.SubjectImageURL(ctx, id, imageURL)
+				if err != nil {
+					return err
+				}
+				if flagJSON {
+					return writeJSON(map[string]string{"url": u})
+				}
+				fmt.Printf("封面: %s\n", u)
 				return nil
 			}
 			if persons {
@@ -109,6 +116,7 @@ func newSubjectCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&characters, "characters", false, "列出角色")
 	cmd.Flags().BoolVar(&relations, "relations", false, "列出关联条目")
 	cmd.Flags().StringVar(&image, "image", "", "下载封面到指定文件")
+	cmd.Flags().StringVar(&imageURL, "image-url", "large", "打印封面 URL（类型: small/grid/large/medium/common）")
 	return cmd
 }
 

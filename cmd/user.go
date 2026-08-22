@@ -11,8 +11,10 @@ import (
 
 func newUserCmd() *cobra.Command {
 	var collections, characters, persons bool
-	var collectionID int
+	var collectionID, characterID, personID int
 	var subjectType, colType, limit, offset int
+	var avatar bool
+	var avatarDownload string
 	cmd := &cobra.Command{
 		Use:   "user <用户名>",
 		Short: "查看用户信息与收藏",
@@ -25,6 +27,51 @@ func newUserCmd() *cobra.Command {
 			client := bgm.NewClient()
 
 			switch {
+			case avatar:
+				u, err := client.UserAvatarURL(ctx, username, "large")
+				if err != nil {
+					return err
+				}
+				if flagJSON {
+					return writeJSON(map[string]string{"url": u})
+				}
+				fmt.Printf("头像: %s\n", u)
+				if avatarDownload != "" {
+					if err := client.DownloadImage(ctx, u, avatarDownload); err != nil {
+						return err
+					}
+					fmt.Printf("已下载到 %s\n", avatarDownload)
+				}
+				return nil
+			case characterID > 0:
+				c, err := client.UserCharacterCollection(ctx, username, characterID)
+				if err != nil {
+					return err
+				}
+				if flagJSON {
+					return writeJSON(c)
+				}
+				fmt.Printf("角色ID: %d\n", c.ID)
+				fmt.Printf("名称:   %s\n", c.Name)
+				fmt.Printf("类型:   %s\n", characterTypeName(c.Type))
+				fmt.Printf("收藏时间: %s\n", c.CreatedAt)
+				return nil
+			case personID > 0:
+				p, err := client.UserPersonCollection(ctx, username, personID)
+				if err != nil {
+					return err
+				}
+				if flagJSON {
+					return writeJSON(p)
+				}
+				fmt.Printf("人物ID: %d\n", p.ID)
+				fmt.Printf("名称:   %s\n", p.Name)
+				fmt.Printf("类型:   %s\n", personTypeName(p.Type))
+				if len(p.Career) > 0 {
+					fmt.Printf("职业:   %s\n", joinStrings(p.Career))
+				}
+				fmt.Printf("收藏时间: %s\n", p.CreatedAt)
+				return nil
 			case collectionID > 0:
 				c, err := client.UserCollection(ctx, username, collectionID)
 				if err != nil {
@@ -96,12 +143,29 @@ func newUserCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&collections, "collections", false, "列出条目收藏")
 	cmd.Flags().IntVar(&collectionID, "collection", 0, "查看单个条目的收藏状态")
 	cmd.Flags().BoolVar(&characters, "characters", false, "列出角色收藏")
+	cmd.Flags().IntVar(&characterID, "character", 0, "查看单个角色的收藏")
 	cmd.Flags().BoolVar(&persons, "persons", false, "列出人物收藏")
+	cmd.Flags().IntVar(&personID, "person", 0, "查看单个人物的收藏")
+	cmd.Flags().BoolVar(&avatar, "avatar", false, "获取头像 URL")
+	cmd.Flags().StringVar(&avatarDownload, "avatar-download", "", "下载头像到指定路径")
 	cmd.Flags().IntVar(&subjectType, "subject-type", 0, "收藏条目类型: 1书籍 2动画 3音乐 4游戏 6三次元")
 	cmd.Flags().IntVar(&colType, "type", 0, "收藏状态: 1想看 2看过 3在看 4搁置 5抛弃")
 	cmd.Flags().IntVar(&limit, "limit", 20, "返回数量 (1-100)")
 	cmd.Flags().IntVar(&offset, "offset", 0, "跳过前 N 条")
 	return cmd
+}
+
+func personTypeName(t int) string {
+	switch t {
+	case 1:
+		return "个人"
+	case 2:
+		return "公司"
+	case 3:
+		return "组合"
+	default:
+		return fmt.Sprintf("类型%d", t)
+	}
 }
 
 func printUser(u *bgm.User) {
